@@ -1,0 +1,85 @@
+.sidebar {
+    width: 280px;
+    flex-shrink: 0;
+    background-color: #1e1e1e;
+    color: #ffffff;
+    padding: 24px;
+    height: 100%;
+    border-right: 1px solid #333;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.sidebar h3 {
+    margin-top: 0;
+    font-size: 1.2rem;
+    margin-bottom: 20px;
+    color: #ffffff;
+}
+
+.link-btn {
+    background-color: #007bff;
+    color: white;
+    border: none;
+    padding: 10px;
+    border-radius: 5px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    margin-bottom: 20px;
+}
+
+.link-btn:hover {
+    background-color: #0056b3;
+}
+
+.account-list {
+    list-style: none;
+    padding: 0;
+}
+
+.account-list li {
+    padding: 12px;
+    background: #2a2a2a;
+    color: #ffffff;
+    margin-bottom: 8px;
+    border-radius: 8px;
+    cursor: pointer;
+    border: 1px solid #333;
+    transition: all 0.2s ease;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.account-list li:hover {
+    background: #333;
+    border-color: #4facfe;
+    transform: translateX(4px);
+}
+
+.account-list li.active {
+    background: rgba(0, 123, 255, 0.2);
+    border-color: #007bff;
+}
+
+.account-email {
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-weight: 500;
+}
+
+.quota-info {
+    font-size: 0.75rem;
+    color: #888;
+    font-weight: 400;
+    margin-top: 2px;
+}
+
+.quota-loading {
+    font-size: 0.7rem;
+    font-style: italic;
+    opacity: 0.6;
+}
