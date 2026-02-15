@@ -1,7 +1,9 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { fetchFiles, navigateToFolder } from '../store/slices/driveSlice';
-import api, { getFileContentUrl } from '../services/api';
+import api, { getFileContentUrl, createFolder, uploadFile, deleteFile, getFolderDownloadUrl } from '../services/api';
+import FolderModal from './FolderModal';
+import ConfirmModal from './ConfirmModal';
 import './FileList.css';
 
 const FileList = () => {
@@ -10,11 +12,20 @@ const FileList = () => {
 
     const [selectedFile, setSelectedFile] = useState(null);
     const [contextMenu, setContextMenu] = useState(null);
+    const [isFolderModalOpen, setIsFolderModalOpen] = useState(false);
+    const [deleteModal, setDeleteModal] = useState({ isOpen: false, file: null });
+    const [uploading, setUploading] = useState(false);
     const menuRef = useRef(null);
+    const fileInputRef = useRef(null);
 
     useEffect(() => {
-        dispatch(fetchFiles({ accountId: selectedAccountId, folderId: currentFolderId }));
-    }, [selectedAccountId, currentFolderId, dispatch]);
+        const currentPath = navigationPath.map(f => f.name).join('/');
+        dispatch(fetchFiles({
+            accountId: selectedAccountId,
+            folderId: currentFolderId,
+            path: selectedAccountId === 0 ? (currentPath || '') : null
+        }));
+    }, [selectedAccountId, currentFolderId, navigationPath, dispatch]);
 
     // Handle clicks outside to close overlay and context menu
     useEffect(() => {
@@ -40,7 +51,13 @@ const FileList = () => {
 
     const handleLoadMore = () => {
         if (nextPageToken && status !== 'loading') {
-            dispatch(fetchFiles({ accountId: selectedAccountId, pageToken: nextPageToken, folderId: currentFolderId }));
+            const currentPath = navigationPath.map(f => f.name).join('/');
+            dispatch(fetchFiles({
+                accountId: selectedAccountId,
+                pageToken: nextPageToken,
+                folderId: currentFolderId,
+                path: selectedAccountId === 0 ? (currentPath || '') : null
+            }));
         }
     };
 
@@ -68,8 +85,9 @@ const FileList = () => {
         }
     };
 
-    const handleContextMenu = (e, file) => {
+    const handleContextMenu = (e, file = null) => {
         e.preventDefault();
+        e.stopPropagation();
         setContextMenu({
             x: e.clientX,
             y: e.clientY,
@@ -77,22 +95,99 @@ const FileList = () => {
         });
     };
 
-    const handleDownload = (file) => {
-        const url = getFileContentUrl(file.id, file.account_id || selectedAccountId, 'download');
+    const handleCreateFolder = () => {
+        setContextMenu(null);
+        setIsFolderModalOpen(true);
+    };
 
-        // Create a hidden anchor element to trigger the download
-        // The backend will handle Content-Disposition: attachment
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', file.name);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
+    const handleSubmitFolder = async (folderName) => {
+        setIsFolderModalOpen(false);
+        try {
+            const folderPath = navigationPath.map(f => f.name).join('/');
+            const fullPath = folderPath ? `${folderPath}/${folderName}` : folderName;
 
+            await createFolder(fullPath, selectedAccountId);
+            dispatch(fetchFiles({ accountId: selectedAccountId, folderId: currentFolderId }));
+        } catch (error) {
+            alert('Failed to create folder: ' + (error.response?.data?.error || error.message));
+        }
+    };
+
+    const handleUploadClick = () => {
+        setContextMenu(null);
+        fileInputRef.current.click();
+    };
+
+    const handleFileChange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        setUploading(true);
+        try {
+            const folderPath = navigationPath.map(f => f.name).join('/');
+            const uploadPath = folderPath ? `${folderPath}/${file.name}` : file.name;
+
+            await uploadFile(file, uploadPath, selectedAccountId);
+            dispatch(fetchFiles({ accountId: selectedAccountId, folderId: currentFolderId }));
+        } catch (error) {
+            alert('Upload failed: ' + (error.response?.data?.error || error.message));
+        } finally {
+            setUploading(false);
+            e.target.value = null;
+        }
+    };
+
+    const handleDelete = (file) => {
+        setDeleteModal({ isOpen: true, file });
         setContextMenu(null);
     };
 
-    if (status === 'loading' && files.length === 0) return <div className="file-list-placeholder">Loading files...</div>;
+    const confirmDelete = async () => {
+        const file = deleteModal.file;
+        if (!file) return;
+
+        setDeleteModal({ ...deleteModal, isOpen: false });
+
+        try {
+            const folderPath = navigationPath.map(f => f.name).join('/');
+            const filePath = folderPath ? `${folderPath}/${file.name}` : file.name;
+            const accId = file.account_id || file.accountId || selectedAccountId;
+
+            await deleteFile(file.id, filePath, accId);
+            dispatch(fetchFiles({
+                accountId: selectedAccountId,
+                folderId: currentFolderId,
+                path: selectedAccountId === 0 ? (folderPath || '') : null
+            }));
+            setDeleteModal({ isOpen: false, file: null });
+        } catch (error) {
+            alert('Delete failed: ' + (error.response?.data?.error || error.message));
+        } finally {
+            setDeleteModal({ isOpen: false, file: null });
+        }
+    };
+
+    const handleFolderDownload = (folder) => {
+        const folderPath = navigationPath.map(f => f.name).join('/');
+        const fullPath = folderPath ? `${folderPath}/${folder.name}` : folder.name;
+        const accId = folder.account_id || folder.accountId || selectedAccountId;
+
+        // For folder download, we can use ID if available, but for aggregated view (accId 0) we must use path
+        const downloadUrl = getFolderDownloadUrl(
+            accId === 0 ? null : folder.id,
+            fullPath,
+            accId
+        );
+
+        window.location.assign(downloadUrl);
+        setContextMenu(null);
+    };
+
+    const handleFileDownload = (file) => {
+        const url = getFileContentUrl(file.id, file.account_id || file.accountId || selectedAccountId, 'download');
+        window.location.assign(url);
+        setContextMenu(null);
+    };
 
     return (
         <div className="file-list">
@@ -111,9 +206,29 @@ const FileList = () => {
                 ))}
             </div>
 
-            <h3>Files</h3>
-            {files.length === 0 ? <p>No files found.</p> : (
-                <div className="scroll-container">
+            <div className="file-header">
+                <h3>Files</h3>
+                <button
+                    className="header-upload-btn"
+                    onClick={handleUploadClick}
+                    disabled={uploading}
+                >
+                    {uploading ? (
+                        <>
+                            <span className="spinner-small"></span>
+                            Uploading...
+                        </>
+                    ) : (
+                        '📤 Upload File'
+                    )}
+                </button>
+            </div>
+            {files.length === 0 ? (
+                <div className="file-list-placeholder empty-area" onContextMenu={(e) => handleContextMenu(e)}>
+                    <p>No files found. Right-click to create a folder.</p>
+                </div>
+            ) : (
+                <div className="scroll-container" onContextMenu={(e) => handleContextMenu(e)}>
                     <div className="grid">
                         {files.map((file) => (
                             <div
@@ -156,7 +271,7 @@ const FileList = () => {
                     <button className="close-btn" onClick={() => setSelectedFile(null)}>×</button>
                     <div className="overlay-content" onClick={(e) => e.stopPropagation()}>
                         <iframe
-                            src={getFileContentUrl(selectedFile.id, selectedFile.account_id || selectedAccountId)}
+                            src={getFileContentUrl(selectedFile.id, selectedFile.account_id || selectedFile.accountId || selectedAccountId)}
                             className="overlay-iframe"
                             title={selectedFile.name}
                             allow="autoplay"
@@ -173,11 +288,65 @@ const FileList = () => {
                     style={{ top: contextMenu.y, left: contextMenu.x }}
                     onClick={(e) => e.stopPropagation()}
                 >
-                    <div className="context-menu-item" onClick={() => handleDownload(contextMenu.file)}>
-                        <span>📥 Download</span>
-                    </div>
-                    <div className="context-menu-item" onClick={() => window.open(contextMenu.file.webViewLink, '_blank')}>
-                        <span>🔗 Open in Drive</span>
+                    {contextMenu.file ? (
+                        <>
+                            {contextMenu.file.mimeType === 'application/vnd.google-apps.folder' ? (
+                                <div className="context-menu-item" onClick={() => handleFolderDownload(contextMenu.file)}>
+                                    <span>📥 Download as ZIP</span>
+                                </div>
+                            ) : (
+                                <div className="context-menu-item" onClick={() => handleFileDownload(contextMenu.file)}>
+                                    <span>📥 Download</span>
+                                </div>
+                            )}
+                            <div className="context-menu-item" onClick={() => window.open(contextMenu.file.webViewLink, '_blank')}>
+                                <span>🔗 Open in Drive</span>
+                            </div>
+                            <div className="context-menu-item delete-item" onClick={() => handleDelete(contextMenu.file)}>
+                                <span>🗑️ Delete</span>
+                            </div>
+                        </>
+                    ) : (
+                        <>
+                            <div className="context-menu-item" onClick={handleCreateFolder}>
+                                <span>📂 New Folder</span>
+                            </div>
+                            <div className="context-menu-item" onClick={handleUploadClick}>
+                                <span>📤 Upload File</span>
+                            </div>
+                        </>
+                    )}
+                </div>
+            )}
+
+            <FolderModal
+                isOpen={isFolderModalOpen}
+                onClose={() => setIsFolderModalOpen(false)}
+                onCreate={handleSubmitFolder}
+            />
+
+            <ConfirmModal
+                isOpen={deleteModal.isOpen}
+                onClose={() => setDeleteModal({ isOpen: false, file: null })}
+                onConfirm={confirmDelete}
+                title="Delete File"
+                message={`Are you sure you want to delete "${deleteModal.file?.name}"?`}
+                confirmText="Delete"
+                isDanger={true}
+            />
+
+            <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                style={{ display: 'none' }}
+            />
+
+            {uploading && (
+                <div className="upload-overlay">
+                    <div className="upload-spinner-container">
+                        <div className="spinner"></div>
+                        <p>Uploading file...</p>
                     </div>
                 </div>
             )}

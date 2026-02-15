@@ -9,11 +9,53 @@
     color: #e0e0e0;
 }
 
-.file-list h3 {
-    margin-top: 0;
+.file-list .file-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
     margin-bottom: 24px;
+}
+
+.file-list h3 {
+    margin: 0;
     font-size: 1.5rem;
     font-weight: 600;
+}
+
+.header-upload-btn {
+    background: #4facfe;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 0.9rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+    box-shadow: 0 4px 10px rgba(79, 172, 254, 0.3);
+}
+
+.header-upload-btn:hover:not(:disabled) {
+    background: #0088ff;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 15px rgba(79, 172, 254, 0.4);
+}
+
+.header-upload-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.spinner-small {
+    width: 14px;
+    height: 14px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: #fff;
+    animation: spin 1s linear infinite;
 }
 
 .file-list-placeholder {
@@ -273,4 +315,46 @@
     margin: 0 8px;
     color: #444;
     user-select: none;
+}
+
+/* Upload Overlay */
+.upload-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 4000;
+    backdrop-filter: blur(2px);
+}
+
+.upload-spinner-container {
+    background: #1e1e1e;
+    padding: 30px 50px;
+    border-radius: 12px;
+    border: 1px solid #333;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid rgba(255, 255, 255, 0.1);
+    border-radius: 50%;
+    border-top-color: #4facfe;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
 }

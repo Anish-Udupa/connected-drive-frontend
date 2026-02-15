@@ -1,5 +1,5 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
-import { getLinkedAccounts, getDriveFiles, getAccountQuota } from '../../services/api';
+import { getLinkedAccounts, getDriveFiles } from '../../services/api';
 
 export const fetchAccounts = createAsyncThunk(
     'drive/fetchAccounts',
@@ -15,9 +15,9 @@ export const fetchAccounts = createAsyncThunk(
 
 export const fetchFiles = createAsyncThunk(
     'drive/fetchFiles',
-    async ({ accountId = null, pageToken = null, folderId = null }, { rejectWithValue }) => {
+    async ({ accountId = null, pageToken = null, folderId = null, path = null }, { rejectWithValue }) => {
         try {
-            const data = await getDriveFiles(accountId, pageToken, folderId);
+            const data = await getDriveFiles(accountId, pageToken, folderId, path);
             return {
                 files: data.data.files || [],
                 nextPageToken: data.data.nextPageToken || null,
@@ -30,40 +30,22 @@ export const fetchFiles = createAsyncThunk(
     }
 );
 
-export const fetchAccountQuota = createAsyncThunk(
-    'drive/fetchAccountQuota',
-    async (accountId, { rejectWithValue, getState }) => {
-        // Cache check: don't fetch if we already have it
-        const { quotas } = getState().drive;
-        if (quotas[accountId]) return null;
-
-        try {
-            console.log('Fetching quota for account:', accountId);
-            const data = await getAccountQuota(accountId);
-            console.log('Quota data received:', data);
-            return { accountId, quota: data.data };
-        } catch (error) {
-            console.error('Quota fetch error:', error);
-            return rejectWithValue(error.response?.data || error.message);
-        }
-    }
-);
 
 const driveSlice = createSlice({
     name: 'drive',
     initialState: {
         accounts: [],
-        selectedAccountId: null,
+        selectedAccountId: 0,
         files: [],
         nextPageToken: null,
         status: 'idle',
         error: null,
         currentFolderId: null,
         navigationPath: [], // Array of { name, id }
-        quotas: {}, // For storing storage info per account
     },
     reducers: {
         setSelectedAccount: (state, action) => {
+            if (state.selectedAccountId === action.payload) return;
             state.selectedAccountId = action.payload;
             state.files = [];
             state.nextPageToken = null;
@@ -107,11 +89,6 @@ const driveSlice = createSlice({
                 state.status = 'failed';
                 state.error = action.payload;
             })
-            .addCase(fetchAccountQuota.fulfilled, (state, action) => {
-                if (action.payload) {
-                    state.quotas[action.payload.accountId] = action.payload.quota;
-                }
-            });
     },
 });
 

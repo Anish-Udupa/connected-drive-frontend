@@ -1,13 +1,14 @@
 import React, { useEffect } from 'react';
 import { useGoogleLogin } from '@react-oauth/google';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchAccounts, setSelectedAccount, fetchAccountQuota } from '../store/slices/driveSlice';
+import { fetchAccounts, setSelectedAccount } from '../store/slices/driveSlice';
 import { linkGoogleAccount } from '../services/api';
+import FileUpload from './FileUpload';
 import './Sidebar.css';
 
 const Sidebar = () => {
     const dispatch = useDispatch();
-    const { accounts, selectedAccountId, quotas } = useSelector((state) => state.drive);
+    const { accounts, selectedAccountId } = useSelector((state) => state.drive);
 
     useEffect(() => {
         dispatch(fetchAccounts());
@@ -17,10 +18,6 @@ const Sidebar = () => {
         console.log('Connected accounts:', accounts);
     }, [accounts]);
 
-    const handleMouseEnter = (accountId) => {
-        console.log('Hovered account:', accountId);
-        dispatch(fetchAccountQuota(accountId));
-    };
 
     const formatQuota = (bytes) => {
         if (!bytes) return '0.00 GB';
@@ -40,7 +37,7 @@ const Sidebar = () => {
             }
         },
         flow: 'auth-code',
-        scope: 'https://www.googleapis.com/auth/drive.readonly',
+        scope: 'https://www.googleapis.com/auth/drive',
     });
 
     return (
@@ -50,9 +47,18 @@ const Sidebar = () => {
                 + Link New Account
             </button>
             <ul className="account-list">
+                <li
+                    className={`${selectedAccountId === 0 ? 'active' : ''} account-item`}
+                    onClick={() => {
+                        console.log('Selecting ALL accounts');
+                        dispatch(setSelectedAccount(0));
+                    }}
+                >
+                    <div className="account-email">ALL</div>
+                    <div className="quota-info">All connected accounts</div>
+                </li>
                 {accounts.map((account) => {
                     const accId = account.ID || account.id || account.ID; // Ensure we try both
-                    const quota = quotas[accId];
                     const isActive = accId === selectedAccountId;
 
                     return (
@@ -63,14 +69,13 @@ const Sidebar = () => {
                                 console.log('Selecting account:', accId);
                                 dispatch(setSelectedAccount(accId));
                             }}
-                            onMouseEnter={() => handleMouseEnter(accId)}
                         >
                             <div className="account-email">{account.email}</div>
                             <div className="quota-info">
-                                {quota ? (
-                                    `${formatQuota(quota.usage)} / ${formatQuota(quota.limit)}`
+                                {account.quota ? (
+                                    `${formatQuota(account.quota.usage)} / ${formatQuota(account.quota.limit)}`
                                 ) : (
-                                    <span className="quota-loading">Hover to load status</span>
+                                    <span className="quota-loading">Quota info unavailable</span>
                                 )}
                             </div>
                         </li>
